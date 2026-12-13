@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Lauf-Coach</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d5c73">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lauf-Coach">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{--bg:#f1f4f6;--card:#fff;--ink:#14232b;--mut:#5d6f78;--acc:#1d5c73;--acc2:#e3eef2;--warn:#b4432c;--ok:#2f7d4f;--line:#d5dfe4;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1a1f;--card:#18262d;--ink:#e8f0f3;--mut:#93a8b2;--acc:#6cb7d0;--acc2:#1f3540;--warn:#ef8a72;--ok:#6fcb92;--line:#2b3d46}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 0 calc(72px + env(safe-area-inset-bottom))}
+main{max-width:560px;margin:0 auto;padding:16px}
+h1{font-size:1.5rem;margin:8px 0 2px}h2{font-size:1.05rem;margin:0 0 8px}
+.mut{color:var(--mut);font-size:.9rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0}
+.today{border-left:6px solid var(--acc)}.today.warn{border-left-color:var(--warn)}.today.ok{border-left-color:var(--ok)}
+.big{font-size:1.25rem;font-weight:650;margin:2px 0 6px}
+label{display:block;margin:10px 0 2px;font-weight:550}
+input,select,textarea{width:100%;font:inherit;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.row{display:flex;gap:10px}.row>div{flex:1}
+.chk{display:flex;gap:8px;align-items:center;margin-top:10px}.chk input{width:auto}
+button{font:inherit;font-weight:600;padding:12px 14px;border-radius:8px;border:0;background:var(--acc);color:var(--bg);width:100%;margin-top:12px}
+button.sec{background:var(--acc2);color:var(--acc)}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{margin:0;border-radius:0;background:none;color:var(--mut);padding:14px}
+nav button.on{color:var(--acc);box-shadow:inset 0 3px 0 var(--acc)}
+.wk{border-top:1px solid var(--line);padding:8px 0}.wk:first-of-type{border:0}
+.d{display:flex;gap:8px;padding:2px 0}.d b{width:2.4rem;flex:none}.d.now{background:var(--acc2);border-radius:6px;padding:2px 6px;margin:0 -6px}
+.hide{display:none}:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<section id="v-today">
+  <h1 id="hd">Heute</h1><div class="mut" id="sub"></div>
+  <div class="card"><h2>Tagescheck</h2>
+    <div class="row"><div><label for="sl">Schlaf (Std.)</label><input id="sl" type="number" step="0.1" min="0" max="14" inputmode="decimal"></div>
+    <div><label for="rd">Training Readiness</label><input id="rd" type="number" min="0" max="100" inputmode="numeric" placeholder="0–100"></div></div>
+    <div class="row"><div><label for="hv">HRV-Status</label><select id="hv"><option value="ok">im Normalbereich</option><option value="low">niedrig / unausgeglichen</option></select></div>
+    <div><label for="kn">Knie-Schmerz (0–10)</label><input id="kn" type="number" min="0" max="10" inputmode="numeric" value="0"></div></div>
+    <div class="chk"><input type="checkbox" id="sw"><label for="sw" style="margin:0;font-weight:400">Knie geschwollen oder blockiert</label></div>
+    <button id="go">Einheit anpassen</button>
+  </div>
+  <div class="card today" id="res"><div class="mut">Gib deine Werte aus Garmin Connect ein.</div></div>
+  <div class="card"><h2>Einheit eintragen</h2>
+    <div class="row"><div><label for="km">Gelaufene km</label><input id="km" type="number" step="0.1" min="0" inputmode="decimal"></div>
+    <div><label for="nt">Notiz</label><input id="nt" placeholder="z. B. Pace, Gefühl"></div></div>
+    <button class="sec" id="sv">Speichern</button><div class="mut" id="wkkm" style="margin-top:8px"></div></div>
+</section>
+<section id="v-plan" class="hide"><h1>Plan</h1><div id="plan"></div>
+  <div class="card"><h2>Erinnerungen</h2><div class="mut">Die .ics-Datei trägt alle Trainingstage mit Alarm in deinen Handy-Kalender ein, dazu täglich um 7:00 den Tagescheck.</div><button id="ics">Kalenderdatei laden</button></div>
+  <div class="card"><h2>Daten</h2><div class="mut">Alles bleibt auf diesem Gerät.</div><button class="sec" id="ex">Sichern (JSON)</button>
+  <button class="sec" id="im">Wiederherstellen</button><input type="file" id="fi" accept=".json" class="hide"></div>
+</section>
+</main>
+<nav><button id="n1" class="on">Heute</button><button id="n2">Plan</button></nav>
+<script>
+const Wk=[
+["3 km inkl. 4×400 m zügig / 200 m Trab","Rad 60 min locker","Rad 45 min + 2 km locker laufen","5 km locker"],
+["4 km inkl. 5×400 m zügig / 200 m Trab","Rad 60 min locker","Rad 45 min + 2 km locker laufen","6 km locker"],
+["4 km locker + 4 Steigerungsläufe","Rad 60 min locker","Rad 45 min + 3 km locker laufen","Test 1: 2 km einlaufen, 2,9 km hart, 1 km aus"],
+["4 km inkl. 4×400 m zügig / 200 m Trab","Rad 45 min locker","Rad 45 min + 2 km locker laufen","5 km locker"],
+["5 km inkl. 4×800 m zügig / 400 m Trab","Rad 60 min locker","Rad 45 min + 3 km locker laufen","7 km locker"],
+["5 km inkl. 5×600 m zügig / 300 m Trab","Rad 60 min locker","Rad 45 min + 3,5 km locker laufen","Test 2: 2 km einlaufen, 2,9 km hart, 1 km aus"],
+["6 km inkl. 4×1000 m im Zieltempo / 400 m Trab","Rad 60 min locker","Rad 45 min + 3 km locker laufen","8 km locker"],
+["4 km inkl. 3×600 m im Zieltempo / 300 m Trab","Rad 45 min locker","Rad 45 min + 2 km locker laufen","4 km locker + 4 Steigerungsläufe"]];
+const KM=[10,12,13,11,15,15,17,10],OFF=[1,2,3,5],NM=["Di","Mi","Do","Sa"];
+const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const start=new Date(2026,11,14);
+const plan={};
+Wk.forEach((w,i)=>OFF.forEach((o,j)=>{const d=new Date(start);d.setDate(d.getDate()+i*7+o);plan[iso(d)]={t:w[j],wk:i+1}}));
+plan["2027-02-08"]={t:"3 km locker + 4 Steigerungsläufe",wk:9};
+plan["2027-02-10"]={t:"Zielzeitlauf 2,9 km: 2 km einlaufen, 2,9 km hart",wk:9};
+const $=id=>document.getElementById(id);
+let S=JSON.parse(localStorage.getItem("lc")||"{}");S.log=S.log||{};
+const save=()=>localStorage.setItem("lc",JSON.stringify(S));
+const hard=t=>/zügig|Zieltempo|Test|Zielzeit/.test(t),isRun=t=>/laufen|km/.test(t)&&!/^Rad 60|^Rad 45 min locker/.test(t);
+const todayK=iso(new Date());
+function adapt(t,c){
+  if(!t)return{h:"Freier Tag",d:"Heute steht nichts im Plan. Erhol dich, mobilisiere locker.",c:"ok"};
+  const run=/laufen|^\d|Test|Zielzeit/.test(t)&&!/^Rad \d+ min locker$/.test(t);
+  if(c.kn>=5||(c.sw&&c.kn>=3))return{h:"Kein Laufen, kein Rad",d:"Knie-Schmerz "+c.kn+"/10"+(c.sw?" mit Schwellung":"")+". Heute Ruhe, Knie kühlen und hochlegen. Bei Blockieren oder Einklemmen Arzt oder Physio kontaktieren. Geplant war: "+t+".",c:"warn"};
+  if(run&&(c.kn>=3||c.sw))return{h:"Rad 45 min locker statt Lauf",d:"Knie-Schmerz "+c.kn+"/10"+(c.sw?" und Schwellung":"")+". Geplant war: "+t+". Der Lauf entfällt, verschiebe ihn nicht.",c:"warn"};
+  const weak=c.sl<6||c.rd<40||c.hv==="low";
+  if(weak&&hard(t)){const why=[c.sl<6&&"Schlaf unter 6 h",c.rd<40&&"Readiness unter 40",c.hv==="low"&&"HRV niedrig"].filter(Boolean).join(", ");
+    if(/Test|Zielzeit/.test(t))return{h:"Test verschieben",d:why+". Mach heute 30 min Rad locker und verschiebe den Test um 1–2 Tage.",c:"warn"};
+    const km=(t.match(/^[\d,]+ km/)||["3 km"])[0];return{h:km+" locker, ohne Tempo",d:why+". Geplant war: "+t+". Laufe die Distanz ruhig (RPE 3–4) und lass die Intervalle weg.",c:"warn"};}
+  if(weak)return{h:t,d:"Werte sind schwach, aber die Einheit ist locker. Starte ruhig, kürze bei schwerem Gefühl.",c:"ok"};
+  return{h:t,d:hard(t)?"Alle Werte passen. Wärme dich 5 min gehend auf und starte die Intervalle kontrolliert.":"Alle Werte passen. Locker bleiben (RPE 3–4).",c:"ok"};}
+function render(){
+  const p=plan[todayK],e=S.log[todayK]||{};
+  $("hd").textContent=new Date().toLocaleDateString("de-AT",{weekday:"long",day:"numeric",month:"long"});
+  $("sub").textContent=p?"Woche "+p.wk+" · geplant: "+p.t:(new Date()<start?"Der Plan startet am 14.12.2026.":"Heute ist kein Training geplant.");
+  ["sl","rd","hv","kn"].forEach(k=>{if(e[k]!==undefined)$(k).value=e[k]});$("sw").checked=!!e.sw;$("km").value=e.km??"";$("nt").value=e.nt||"";
+  if(e.res)show(e.res);
+  const wk=p?p.wk:null,mon=new Date();mon.setDate(mon.getDate()-((mon.getDay()+6)%7));let sum=0;
+  for(let i=0;i<7;i++){const d=new Date(mon);d.setDate(d.getDate()+i);sum+=+((S.log[iso(d)]||{}).km||0)}
+  $("wkkm").textContent="Diese Woche gelaufen: "+sum.toFixed(1).replace(".",",")+" km"+(wk&&wk<9?" von "+KM[wk-1]+" km geplant":"");
+  $("plan").innerHTML=Wk.map((w,i)=>{const dd=OFF.map((o,j)=>{const d=new Date(start);d.setDate(d.getDate()+i*7+o);const k=iso(d);return'<div class="d'+(k===todayK?" now":"")+'"><b>'+NM[j]+'</b><span>'+d.getDate()+"."+(d.getMonth()+1)+". "+w[j]+"</span></div>"}).join("");
+    return'<div class="card wk"><h2>Woche '+(i+1)+' · '+KM[i]+' km</h2>'+dd+"</div>"}).join("")+'<div class="card"><h2>Woche 9</h2><div class="d"><b>Mo</b><span>8.2. 3 km locker + 4 Steigerungsläufe</span></div><div class="d"><b>Mi</b><span>10.2. Zielzeitlauf 2,9 km</span></div></div>';}
+function show(r){const el=$("res");el.className="card today "+r.c;el.innerHTML='<div class="mut">Heute</div><div class="big">'+r.h+"</div><div>"+r.d+"</div>"}
+$("go").onclick=()=>{const c={sl:+$("sl").value||7,rd:$("rd").value===""?60:+$("rd").value,hv:$("hv").value,kn:+$("kn").value||0,sw:$("sw").checked};
+  const r=adapt((plan[todayK]||{}).t,c);S.log[todayK]=Object.assign(S.log[todayK]||{},c,{res:r});save();show(r)};
+$("sv").onclick=()=>{const e=S.log[todayK]=S.log[todayK]||{};e.km=$("km").value;e.nt=$("nt").value;save();render()};
+function tab(a){$("v-today").classList.toggle("hide",a!==1);$("v-plan").classList.toggle("hide",a!==2);$("n1").classList.toggle("on",a===1);$("n2").classList.toggle("on",a===2)}
+$("n1").onclick=()=>tab(1);$("n2").onclick=()=>tab(2);
+$("ics").onclick=()=>{const z=n=>String(n).padStart(2,"0"),L=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Lauf-Coach//DE","CALSCALE:GREGORIAN"];
+  const ev=(u,d,h,m,dur,t,rr)=>{const s=d.replace(/-/g,"")+"T"+z(h)+z(m)+"00",e=new Date(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8,10),h,m+dur);
+    L.push("BEGIN:VEVENT","UID:"+u+"@lauf-coach","DTSTAMP:20261213T120000Z","DTSTART:"+s,"DTEND:"+iso(e).replace(/-/g,"")+"T"+z(e.getHours())+z(e.getMinutes())+"00","SUMMARY:"+t.replace(/[,;]/g," "));if(rr)L.push(rr);
+    L.push("BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:Erinnerung","TRIGGER:-PT"+(rr?0:30)+"M","END:VALARM","END:VEVENT")};
+  Object.keys(plan).forEach(k=>{const sa=new Date(k+"T12:00").getDay()===6;ev(k,k,sa?10:17,0,75,"Training: "+plan[k].t)});
+  ev("check","2026-12-14",7,0,10,"Lauf-Coach: Tagescheck","RRULE:FREQ=DAILY;UNTIL=20270210T000000");L.push("END:VCALENDAR");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([L.join("\r\n")],{type:"text/calendar"}));a.download="lauf-coach.ics";a.click()};
+$("ex").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:"application/json"}));a.download="lauf-coach-backup.json";a.click()};
+$("im").onclick=()=>$("fi").click();
+$("fi").onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{S=JSON.parse(t);S.log=S.log||{};save();render()}catch(x){alert("Datei konnte nicht gelesen werden.")}})};
+render();
+if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
