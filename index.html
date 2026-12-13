@@ -49,10 +49,7 @@ nav button.on{color:var(--acc);box-shadow:inset 0 3px 0 var(--acc)}
     <button id="go" class="hide">Einheit anpassen</button>
   </div>
   <div class="card today" id="res"><div class="mut">Gib deine Werte aus Garmin Connect ein.</div></div>
-  <div class="card"><h2>Einheit eintragen</h2>
-    <div class="row"><div><label for="km">Gelaufene km</label><input id="km" type="number" step="0.1" min="0" inputmode="decimal"></div>
-    <div><label for="nt">Notiz</label><input id="nt" placeholder="z. B. Pace, Gefühl"></div></div>
-    <button class="sec" id="sv">Speichern</button><div class="mut" id="wkkm" style="margin-top:8px"></div></div>
+  <div class="card"><h2>Diese Woche</h2><div id="wkkm" class="mut">Wird von Garmin geladen …</div></div>
 </section>
 <section id="v-plan" class="hide"><h1>Plan</h1><div id="plan"></div>
   <div class="card"><h2>Erinnerungen</h2><div class="mut">Die .ics-Datei trägt alle Trainingstage mit Alarm in deinen Handy-Kalender ein, dazu täglich um 7:00 den Tagescheck.</div><button id="ics">Kalenderdatei laden</button></div>
@@ -98,17 +95,14 @@ function render(){
   const p=plan[todayK],e=S.log[todayK]||{};
   $("hd").textContent=new Date().toLocaleDateString("de-AT",{weekday:"long",day:"numeric",month:"long"});
   $("sub").textContent=p?"Woche "+p.wk+" · geplant: "+p.t:(new Date()<start?"Der Plan startet am 14.12.2026.":"Heute ist kein Training geplant.");
-  ["sl","rd","hv","kn"].forEach(k=>{if(e[k]!==undefined)$(k).value=e[k]});$("sw").checked=!!e.sw;$("knv").textContent=$("kn").value+"/10";$("km").value=e.km??"";$("nt").value=e.nt||"";
+  ["sl","rd","hv","kn"].forEach(k=>{if(e[k]!==undefined)$(k).value=e[k]});$("sw").checked=!!e.sw;$("knv").textContent=$("kn").value+"/10";
   if(e.res)show(e.res);
-  const wk=p?p.wk:null,mon=new Date();mon.setDate(mon.getDate()-((mon.getDay()+6)%7));let sum=0;
-  for(let i=0;i<7;i++){const d=new Date(mon);d.setDate(d.getDate()+i);sum+=+((S.log[iso(d)]||{}).km||0)}
-  $("wkkm").textContent="Diese Woche gelaufen: "+sum.toFixed(1).replace(".",",")+" km"+(wk&&wk<9?" von "+KM[wk-1]+" km geplant":"");
+  window.WK=p?p.wk:null;
   $("plan").innerHTML=Wk.map((w,i)=>{const dd=OFF.map((o,j)=>{const d=new Date(start);d.setDate(d.getDate()+i*7+o);const k=iso(d);return'<div class="d'+(k===todayK?" now":"")+'"><b>'+NM[j]+'</b><span>'+d.getDate()+"."+(d.getMonth()+1)+". "+w[j]+"</span></div>"}).join("");
     return'<div class="card wk"><h2>Woche '+(i+1)+' · '+KM[i]+' km</h2>'+dd+"</div>"}).join("")+'<div class="card"><h2>Woche 9</h2><div class="d"><b>Mo</b><span>8.2. 3 km locker + 4 Steigerungsläufe</span></div><div class="d"><b>Mi</b><span>10.2. Zielzeitlauf 2,9 km</span></div></div>';}
 function show(r){const el=$("res");el.className="card today "+r.c;el.innerHTML='<div class="mut">Heute</div><div class="big">'+r.h+"</div><div>"+r.d+"</div>"}
 $("go").onclick=()=>{const c={sl:+$("sl").value||7,rd:$("rd").value===""?60:+$("rd").value,hv:$("hv").value,kn:+$("kn").value||0,sw:$("sw").checked};
   const r=adapt((plan[todayK]||{}).t,c);S.log[todayK]=Object.assign(S.log[todayK]||{},c,{res:r});save();show(r)};
-$("sv").onclick=()=>{const e=S.log[todayK]=S.log[todayK]||{};e.km=$("km").value;e.nt=$("nt").value;save();render()};
 ["kn","sw","sl","rd","hv"].forEach(k=>$(k).addEventListener("input",()=>{$("knv").textContent=$("kn").value+"/10"+($("kn").value=="0"?" (schmerzfrei)":"");$("go").click()}));
 function tab(a){$("v-today").classList.toggle("hide",a!==1);$("v-plan").classList.toggle("hide",a!==2);$("n1").classList.toggle("on",a===1);$("n2").classList.toggle("on",a===2)}
 $("n1").onclick=()=>tab(1);$("n2").onclick=()=>tab(2);
@@ -125,8 +119,8 @@ $("fi").onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{tr
 function loadG(){fetch("data.json?"+Date.now()).then(r=>r.json()).then(g=>{const fresh=g.date===todayK;
 $("gs").textContent="Garmin, Stand "+new Date(g.updated).toLocaleString("de-AT",{day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit"})+(fresh?". Stelle unten dein Knie ein, die Einheit passt sich an.":" (nicht von heute, bitte prüfen)");
 if(fresh){if(g.sleep_h!=null)$("sl").value=g.sleep_h;if(g.readiness!=null)$("rd").value=g.readiness;if(g.hrv)$("hv").value=g.hrv;$("go").click()}
-const e=S.log[todayK]=S.log[todayK]||{},t=(g.runs||[]).filter(x=>x.date===todayK).reduce((a,x)=>a+x.km,0);
-if(t>0&&!e.km){e.km=t.toFixed(1);save();$("km").value=e.km}}).catch(()=>{$("gs").textContent="Keine Garmin-Daten gefunden, bitte manuell eintragen."})}
+const mon=new Date();mon.setDate(mon.getDate()-((mon.getDay()+6)%7));const m=iso(mon),sum=(g.runs||[]).filter(x=>x.date>=m).reduce((a,x)=>a+x.km,0);
+$("wkkm").textContent="Gelaufen: "+sum.toFixed(1).replace(".",",")+" km"+(WK&&WK<9?" von "+KM[WK-1]+" km geplant":"")+"."}).catch(()=>{$("gs").textContent="Keine Garmin-Daten gefunden, bitte manuell eintragen."})}
 render();loadG();
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");
 </script>
