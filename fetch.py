@@ -31,4 +31,5 @@ if h:
     out["hrv"] = "low" if st in ("LOW", "UNBALANCED", "POOR") else "ok"
 a = tr(lambda: g.get_activities_by_date((now - dt.timedelta(days=7)).date().isoformat(), today, "running")) or []
 out["runs"] = [{"date": x["startTimeLocal"][:10], "km": round(x["distance"] / 1000, 2)} for x in a]
+
 json.dump(out, open("data.json", "w"), indent=1)
