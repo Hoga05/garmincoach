@@ -1,7 +1,8 @@
 {
- "updated": "2026-12-22T13:25:05.178816+01:00",
- "date": "2026-12-22",
- "sleep_score": null,
+ "updated": "2026-12-23T12:59:15.552646+01:00",
+ "date": "2026-12-23",
+ "sleep_h": 10.6,
+ "sleep_score": 90,
  "hrv_raw": "BALANCED",
  "hrv": "ok",
  "runs": [
